@@ -44,6 +44,17 @@
           "photosPermission": "Allow SpendSense to access your photos to set a profile picture.",
           "cameraPermission": "Allow SpendSense to access your camera to take a profile picture."
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "minSdkVersion": 23,
+            "compileSdkVersion": 34,
+            "targetSdkVersion": 34,
+            "buildToolsVersion": "34.0.0"
+          }
+        }
       ]
     ],
     "experiments": {
@@ -51,7 +62,7 @@
     },
     "extra": {
       "supabaseUrl": "https://pagsoeoyoqzwesdovmqf.supabase.co",
-      "supabaseAnonKey": "",
+      "supabaseAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBhZ3NvZW95b3F6d2VzZG92bXFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM0MTUxMDAsImV4cCI6MjA4ODk5MTEwMH0.81qSFOuf8LMgAYp7iKWGVKu9OVXXepO6aK7r09Z7nl0",
       "router": {
         "origin": false
       },
