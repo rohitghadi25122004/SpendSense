@@ -1,4 +1,6 @@
 {
+  "name": "expensetracker",
+  "displayName": "SpendSense",
   "expo": {
     "name": "SpendSense",
     "slug": "spendsense",
@@ -63,13 +65,14 @@
     },
     "extra": {
       "supabaseUrl": "https://pagsoeoyoqzwesdovmqf.supabase.co",
-      "supabaseAnonKey": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InBhZ3NvZW95b3F6d2VzZG92bXFmIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzM0MTUxMDAsImV4cCI6MjA4ODk5MTEwMH0.81qSFOuf8LMgAYp7iKWGVKu9OVXXepO6aK7r09Z7nl0",
+      "supabaseAnonKey": "",
       "router": {
         "origin": false
       },
       "eas": {
-        "projectId": "7abd7dce-6c6c-4374-b46d-b88736336621"
+        "projectId": "a29a8890-09ef-4aba-bdd1-7d89a8f1dce0"
       }
-    }
+    },
+    "owner": "ghadirohit38"
   }
 }

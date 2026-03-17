@@ -5,10 +5,10 @@ export interface ParsedExpense {
 }
 
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
-  Food: ['swiggy', 'zomato', 'restaurant', 'cafe', 'starbucks', 'mcdonalds', 'kfc', 'burger', 'pizza', 'blinkit', 'zepto'],
-  Shopping: ['amazon', 'flipkart', 'myntra', 'ajio', 'reliance', 'mall', 'zara', 'h&m', 'shopping'],
-  Transport: ['uber', 'ola', 'rapido', 'metro', 'petrol', 'fuel', 'shell', 'irctc', 'indigo', 'airtel'],
-  Bills: ['recharge', 'electricity', 'water', 'gas', 'broadband', 'jio', 'vi', 'bill', 'insurance'],
+  Food: ['swiggy', 'zomato', 'restaurant', 'cafe', 'starbucks', 'mcdonalds', 'kfc', 'burger', 'pizza', 'blinkit', 'zepto', 'eats'],
+  Shopping: ['amazon', 'flipkart', 'myntra', 'ajio', 'reliance', 'mall', 'zara', 'h&m', 'shopping', 'nykaa'],
+  Transport: ['uber', 'ola', 'rapido', 'metro', 'petrol', 'fuel', 'shell', 'irctc', 'indigo', 'airtel', 'punemahanagar', 'pmpml', 'bus', 'train'],
+  Bills: ['recharge', 'electricity', 'water', 'gas', 'broadband', 'jio', 'vi', 'bill', 'insurance', 'tata sky'],
   Housing: ['rent', 'maintenance', 'furniture', 'urban company'],
 };
 
@@ -22,12 +22,14 @@ export function parseSMS(text: string): ParsedExpense | null {
   if (!amount) return null;
 
   // 2. Extract Merchant
-  // Matches: at MerchantName, to MerchantName, on MerchantName
-  const merchantRegex = /(?:at|to|on)\s+([A-Z0-9\s&]+?)(?:\s+using|\s+balance|\s+from|\s+on|\.)/i;
+  // Matches: at MerchantName, to MerchantName, on MerchantName, credited to MerchantName
+  const merchantRegex = /(?:at|to|on|credited to)\s+([A-Z0-9\s.@&_-]+?)(?:\s+using|\s+balance|\s+from|\s+on|\s+\(|\.)/i;
   let merchant = 'General Expense';
   const merchantMatch = text.match(merchantRegex);
   if (merchantMatch) {
     merchant = merchantMatch[1].trim();
+    // Clean up VPA handles like @oksbi
+    merchant = merchant.split(' ')[0].replace(/@\w+$/, '');
   } else {
     // Fallback search for common names if the "at/to" pattern fails
     const allKeywords = Object.values(CATEGORY_KEYWORDS).flat();

@@ -6,6 +6,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { ensureProfile } from '../lib/profile';
 import { getDeviceId } from '../lib/device';
 import { supabase } from '../lib/supabase';
+import { getInrFxRate, setInrFxRate } from '../lib/currency';
 
 interface Profile {
   id: string;
@@ -28,6 +29,9 @@ export default function ProfileScreen() {
   const [newProfession, setNewProfession] = useState('');
   const [saving, setSaving] = useState(false);
   const [isCurrencyModalVisible, setIsCurrencyModalVisible] = useState(false);
+  const [isFxModalVisible, setIsFxModalVisible] = useState(false);
+  const [pendingCurrency, setPendingCurrency] = useState<string>('INR');
+  const [fxRateInput, setFxRateInput] = useState('');
   const [isNotifModalVisible, setIsNotifModalVisible] = useState(false);
   const [notificationsEnabled, setNotificationsEnabled] = useState(true);
   const [notifications, setNotifications] = useState([
@@ -56,6 +60,9 @@ export default function ProfileScreen() {
       setProfile(profileData as Profile);
       setNewName(profileData.full_name || '');
       setNewProfession(profileData.profession || '');
+      setPendingCurrency((profileData as any).currency || 'INR');
+      const savedRate = await getInrFxRate((profileData as any).currency || 'INR');
+      setFxRateInput(savedRate ? String(savedRate) : '');
     } catch (err: any) {
       setError(err.message || 'Failed to load profile');
     } finally {
@@ -91,6 +98,15 @@ export default function ProfileScreen() {
   const handleUpdateCurrency = async (code: string) => {
     if (!profile) return;
     try {
+      // If switching away from INR, ask for FX rate (1 INR = ? selected currency)
+      if (code !== 'INR') {
+        setPendingCurrency(code);
+        const savedRate = await getInrFxRate(code);
+        setFxRateInput(savedRate ? String(savedRate) : '');
+        setIsFxModalVisible(true);
+        return;
+      }
+
       const { error } = await supabase
         .from('profiles')
         .update({ currency: code })
@@ -100,6 +116,31 @@ export default function ProfileScreen() {
       setIsCurrencyModalVisible(false);
     } catch (err: any) {
       Alert.alert('Error', err.message);
+    }
+  };
+
+  const handleSaveFxAndCurrency = async () => {
+    if (!profile) return;
+    const rate = Number((fxRateInput || '').trim());
+    if (!Number.isFinite(rate) || rate <= 0) {
+      Alert.alert('Invalid rate', `Enter a valid FX rate for 1 INR in ${pendingCurrency}.\nExample: 1 INR = 0.012 USD`);
+      return;
+    }
+
+    try {
+      await setInrFxRate(pendingCurrency, rate);
+
+      const { error } = await supabase
+        .from('profiles')
+        .update({ currency: pendingCurrency })
+        .eq('id', profile.id);
+      if (error) throw error;
+
+      setProfile({ ...profile, currency: pendingCurrency });
+      setIsFxModalVisible(false);
+      setIsCurrencyModalVisible(false);
+    } catch (err: any) {
+      Alert.alert('Error', err.message || 'Failed to save currency settings');
     }
   };
 
@@ -379,6 +420,48 @@ export default function ProfileScreen() {
                 </TouchableOpacity>
               ))}
             </View>
+          </View>
+        </View>
+      </Modal>
+
+      {/* FX rate modal (manual conversion) */}
+      <Modal
+        visible={isFxModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setIsFxModalVisible(false)}
+      >
+        <View className="flex-1 bg-black/60 justify-end">
+          <View className="bg-dark-bg rounded-t-5xl p-8 border-t border-dark-border">
+            <View className="flex-row items-center justify-between mb-6">
+              <Text className="text-white text-2xl font-black">Set FX rate</Text>
+              <TouchableOpacity onPress={() => setIsFxModalVisible(false)} className="bg-zinc-800 p-2 rounded-full">
+                <X size={20} color="#fff" />
+              </TouchableOpacity>
+            </View>
+
+            <Text className="text-zinc-500 font-bold mb-3">
+              1 INR = ? {pendingCurrency}
+            </Text>
+            <TextInput
+              className="bg-dark-card border border-dark-border rounded-3xl p-5 text-white text-lg font-bold mb-6"
+              placeholder={`Example: ${pendingCurrency === 'USD' ? '0.012' : '0.01'}`}
+              placeholderTextColor="#3f3f46"
+              value={fxRateInput}
+              onChangeText={setFxRateInput}
+              keyboardType="decimal-pad"
+            />
+
+            <TouchableOpacity
+              onPress={handleSaveFxAndCurrency}
+              className="bg-neon-primary p-6 rounded-3xl items-center"
+            >
+              <Text className="text-black font-black uppercase text-sm tracking-widest italic">Save</Text>
+            </TouchableOpacity>
+
+            <Text className="text-zinc-600 text-[10px] font-bold uppercase tracking-widest mt-4">
+              Note: amounts are stored in INR; this only changes display.
+            </Text>
           </View>
         </View>
       </Modal>

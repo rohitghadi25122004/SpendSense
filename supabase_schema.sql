@@ -37,7 +37,8 @@ VALUES
     ('Transport', 'car', '#10b981'),
     ('Housing', 'home', '#6366f1'),
     ('Essentials', 'wallet', '#8b5cf6'),
-    ('Bills', 'credit-card', '#ef4444')
+    ('Bills', 'credit-card', '#ef4444'),
+    ('General', 'box', '#94a3b8')
 ON CONFLICT (name) DO NOTHING;
 
 -- STEP 5: Reset RLS Policies (Optional but helps during dev)
@@ -56,3 +57,6 @@ BEGIN
     CREATE POLICY "Allow all access to categories" ON public.categories FOR ALL USING (true);
     CREATE POLICY "Allow all access to expenses" ON public.expenses FOR ALL USING (true);
 END $$;
+-- STEP 6: Add 'device_id' for cross-device isolation
+ALTER TABLE public.expenses 
+ADD COLUMN IF NOT EXISTS device_id TEXT;

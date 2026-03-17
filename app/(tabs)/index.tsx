@@ -40,10 +40,14 @@ const CATEGORY_ICONS: Record<string, any> = {
 export default function DashboardScreen() {
   const router = useRouter();
   const [profileStatus, setProfileStatus] = useState<'loading' | 'linked' | 'error'>('loading');
-  const [totalSpent, setTotalSpent] = useState<number>(0);
+  const [totalSpent, setTotalSpent] = useState<number | null>(null);
   const [categoryTotals, setCategoryTotals] = useState<CategoryTotal[]>([]);
   const [recentExpenses, setRecentExpenses] = useState<Expense[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadingTotals, setLoadingTotals] = useState(false);
+  const [loadingCategoryTotals, setLoadingCategoryTotals] = useState(false);
+  const [loadingRecent, setLoadingRecent] = useState(false);
+  const [loadingCategories, setLoadingCategories] = useState(false);
   const [profileId, setProfileId] = useState<string | null>(null);
   const [profileName, setProfileName] = useState<string>('');
   const [profileAvatar, setProfileAvatar] = useState<string | null>(null);
@@ -94,24 +98,30 @@ export default function DashboardScreen() {
   const loadData = async () => {
     try {
       setLoading(true);
+      setLoadingTotals(true);
+      setLoadingCategoryTotals(true);
+      setLoadingRecent(true);
+      setLoadingCategories(true);
       const profile = await ensureProfile();
       setProfileId(profile.id);
       setProfileName(profile.full_name || 'User');
       setProfileAvatar(profile.avatar_url);
       setProfileStatus('linked');
-      
-      await Promise.all([
-        loadTotalSpent(profile.id),
-        loadCategoryTotals(profile.id),
-        loadRecentExpenses(profile.id),
-        loadCategories(),
-        autoSync(profile.id)
-      ]);
+
+      // Render immediately after profile is ready; load the rest progressively.
+      setLoading(false);
+
+      loadTotalSpent(profile.id).finally(() => setLoadingTotals(false));
+      loadCategoryTotals(profile.id).finally(() => setLoadingCategoryTotals(false));
+      loadRecentExpenses(profile.id).finally(() => setLoadingRecent(false));
+      loadCategories().finally(() => setLoadingCategories(false));
+      autoSync(profile.id);
     } catch (err: any) {
       setProfileStatus('error');
       console.error('Error loading data:', err);
-    } finally {
       setLoading(false);
+    } finally {
+      // No-op: we intentionally stop blocking UI after profile load.
     }
   };
 
@@ -284,25 +294,19 @@ export default function DashboardScreen() {
   const onRefresh = async () => {
     setRefreshing(true);
     if (profileId) {
+      setLoadingTotals(true);
+      setLoadingCategoryTotals(true);
+      setLoadingRecent(true);
       await Promise.all([
-        loadTotalSpent(profileId),
-        loadCategoryTotals(profileId),
-        loadRecentExpenses(profileId),
+        loadTotalSpent(profileId).finally(() => setLoadingTotals(false)),
+        loadCategoryTotals(profileId).finally(() => setLoadingCategoryTotals(false)),
+        loadRecentExpenses(profileId).finally(() => setLoadingRecent(false)),
       ]);
     } else {
       await loadData();
     }
     setRefreshing(false);
   };
-
-  if (loading) {
-    return (
-      <View className="flex-1 bg-dark-bg items-center justify-center">
-        <ActivityIndicator size="large" color="#10b981" />
-        <Text className="text-zinc-500 mt-4 font-medium">Preparing your insights...</Text>
-      </View>
-    );
-  }
 
   return (
     <View className="flex-1 bg-dark-bg">
@@ -330,7 +334,10 @@ export default function DashboardScreen() {
             </View>
             <View>
               <Text className="text-zinc-600 text-[10px] font-black uppercase tracking-tighter">Welcome back,</Text>
-              <Text className="text-white text-xl font-black">{profileName}</Text>
+              <View className="flex-row items-center">
+                <Text className="text-white text-xl font-black">{profileName || '—'}</Text>
+                {loading && <ActivityIndicator size="small" color="#10b981" className="ml-3" />}
+              </View>
             </View>
           </TouchableOpacity>
           <View className="flex-row gap-3">
@@ -371,7 +378,7 @@ export default function DashboardScreen() {
               <View>
                 <Text className="text-white/80 text-sm font-medium mb-1">Monthly Spending</Text>
                 <Text className="text-white text-4xl font-bold tracking-tight">
-                  ₹{totalSpent.toLocaleString('en-IN')}
+                  {loadingTotals || totalSpent === null ? '₹—' : `₹${totalSpent.toLocaleString('en-IN')}`}
                 </Text>
               </View>
               <View className="bg-white/20 p-2 rounded-xl">
@@ -389,39 +396,54 @@ export default function DashboardScreen() {
         </View>
 
         {/* Categories Section */}
-        {categoryTotals.length > 0 && (
-          <View className="mt-10">
-            <View className="px-6 flex-row justify-between items-center mb-5">
-              <Text className="text-white text-xl font-bold">Categories</Text>
-              <TouchableOpacity onPress={() => router.push('/expenses')}>
-                <Text className="text-neon-primary font-semibold">See all</Text>
-              </TouchableOpacity>
-            </View>
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="pl-6">
-              <View className="flex-row gap-4 pr-12">
-                {categoryTotals.map((cat) => {
+        <View className="mt-10">
+          <View className="px-6 flex-row justify-between items-center mb-5">
+            <Text className="text-white text-xl font-bold">Categories</Text>
+            <TouchableOpacity onPress={() => router.push('/expenses')}>
+              <Text className="text-neon-primary font-semibold">See all</Text>
+            </TouchableOpacity>
+          </View>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} className="pl-6">
+            <View className="flex-row gap-4 pr-12">
+              {loadingCategoryTotals && categoryTotals.length === 0 ? (
+                Array.from({ length: 4 }).map((_, idx) => (
+                  <View
+                    key={`cat-skel-${idx}`}
+                    className="bg-dark-card border border-dark-border rounded-3xl p-6 min-w-[150px] items-center opacity-60"
+                  >
+                    <View className="bg-zinc-800 p-4 rounded-2xl mb-4 w-14 h-14" />
+                    <View className="bg-zinc-800/70 rounded-full h-4 w-24 mb-2" />
+                    <View className="bg-zinc-800/50 rounded-full h-3 w-16" />
+                  </View>
+                ))
+              ) : categoryTotals.length === 0 ? (
+                <View className="bg-dark-card border border-dark-border rounded-3xl p-6 min-w-[220px]">
+                  <Text className="text-zinc-400 font-medium">No category insights yet.</Text>
+                  <Text className="text-zinc-600 text-xs mt-1 font-medium">Add a few expenses and we’ll summarize them here.</Text>
+                </View>
+              ) : (
+                categoryTotals.map((cat) => {
                   const Icon = CATEGORY_ICONS[cat.category_name || ''] || MoreHorizontal;
+                  const catName = cat.category_name || 'Uncategorized';
                   return (
-                    <View
+                    <TouchableOpacity
                       key={cat.category_id || 'uncategorized'}
+                      onPress={() => router.push(`/expenses?category=${encodeURIComponent(catName)}`)}
+                      activeOpacity={0.75}
                       className="bg-dark-card border border-dark-border rounded-3xl p-6 min-w-[150px] items-center"
                     >
                       <View className="bg-zinc-800 p-4 rounded-2xl mb-4">
                         <Icon size={24} color="#10b981" />
                       </View>
-                      <Text className="text-white font-bold text-base text-center">
-                        {cat.category_name}
-                      </Text>
-                      <Text className="text-zinc-500 text-sm mt-1 font-medium">
-                        ₹{cat.total.toLocaleString('en-IN')}
-                      </Text>
-                    </View>
+                      <Text className="text-white font-bold text-base text-center">{catName}</Text>
+                      <Text className="text-zinc-500 text-sm mt-1 font-medium">₹{cat.total.toLocaleString('en-IN')}</Text>
+                    </TouchableOpacity>
                   );
-                })}
-              </View>
-            </ScrollView>
-          </View>
-        )}
+                })
+              )}
+            </View>
+          </ScrollView>
+        </View>
 
         {/* Recent Activity */}
         <View className="px-6 mt-10">
@@ -437,7 +459,9 @@ export default function DashboardScreen() {
               <View className="bg-zinc-800/50 p-6 rounded-full mb-4">
                 <List size={32} color="#3f3f46" />
               </View>
-              <Text className="text-zinc-400 font-medium text-center">Your financial journey starts here</Text>
+              <Text className="text-zinc-400 font-medium text-center">
+                {loadingRecent ? 'Loading recent activity…' : 'Your financial journey starts here'}
+              </Text>
               <TouchableOpacity 
                 onPress={() => setShowAddModal(true)}
                 className="mt-4 bg-neon-primary/10 px-6 py-2 rounded-full"
@@ -452,7 +476,7 @@ export default function DashboardScreen() {
                 return (
                   <TouchableOpacity
                     key={expense.id}
-                    onPress={() => router.push('/expenses')}
+                    onPress={() => router.push(`/expenses?expenseId=${encodeURIComponent(expense.id)}`)}
                     className="bg-dark-card border border-dark-border rounded-3xl p-5 flex-row items-center"
                     activeOpacity={0.7}
                   >
